@@ -1,0 +1,25 @@
+.bar {
+  cursor: pointer;
+  outline: none;
+}
+
+.box {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 1;
+}
+
+.bar:hover .box,
+.bar:focus-visible .box {
+  stroke: var(--brass);
+}
+
+.number {
+  fill: var(--brass);
+  pointer-events: none;
+}
+
+.bar:hover .number,
+.bar:focus-visible .number {
+  fill: var(--brass-glow);
+}

@@ -24,7 +24,7 @@ export default function DeleteDrillButton({ drillId, takeCount }: DeleteDrillBut
         const body = await res.json().catch(() => ({}));
         throw new Error(body.error || "Failed to delete drill.");
       }
-      router.push("/");
+      router.push("/drills");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete drill.");

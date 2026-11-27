@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FocusEvent, type MouseEvent } from "react";
+import { formatNetDrift } from "@/lib/format";
+import type { PitchSummary } from "@/lib/drillGrading";
 import type { TakeInsights } from "@/lib/takeInsights";
 import type { Take } from "@/lib/types";
 import styles from "./TakeStatsPanel.module.css";
@@ -12,6 +14,8 @@ interface TakeStatsPanelProps {
   driftPct?: number; // average |drift|
   netDriftPct?: number; // signed: positive = behind (dragging), negative = ahead (rushing)
   insights?: TakeInsights | null; // pieces only — needs a reference to compare against
+  referenceBpm?: number; // pieces: the reference's opening tempo, to turn "your pace" into an approximate BPM
+  pitch?: PitchSummary | null; // scale/arpeggio drills only
 }
 
 interface Metric {
@@ -26,25 +30,30 @@ interface Metric {
 const VIEW_KEY = "takeStatsView";
 
 function buildMetrics(props: TakeStatsPanelProps): Metric[] {
-  const { take, kind = "piece", accuracyPct, driftPct, netDriftPct, insights } = props;
+  const { take, kind = "piece", accuracyPct, driftPct, netDriftPct, insights, pitch } = props;
   const { stats } = take;
   const drill = kind === "drill";
-  const net = netDriftPct === undefined ? "—" : Math.abs(netDriftPct) < 0.05 ? "even" : `${Math.abs(netDriftPct).toFixed(1)}% ${netDriftPct > 0 ? "behind" : "ahead"}`;
+  const net = formatNetDrift(netDriftPct);
+  // For a piece the goal is a steady pace of your own, not the reference's tempo, so the two measures taken
+  // against the reference's tempo move to the end under their own heading.
+  const refGroup = drill ? "Accuracy & timing" : "Against the reference's timing";
 
   const metrics: Metric[] = [
     {
       id: "accuracy",
-      group: "Accuracy & timing",
+      group: drill ? "Accuracy & timing" : "Accuracy",
       label: "Accuracy",
       value: accuracyPct !== undefined ? `${accuracyPct}%` : "—",
-      plain: drill
+      plain: pitch
+        ? "Combines the right notes with how close to the click each one landed. Wrong notes, missed notes and extra presses all count against you."
+        : drill
         ? "How many of the beats you tapped, and how close to the click each one landed. Extra taps count against you."
         : "How many of the reference's notes you played correctly. Extra notes you added count against you.",
       aim: "100% means every note, nothing extra. Around 95% or more is a clean run.",
     },
     {
       id: "drift",
-      group: "Accuracy & timing",
+      group: refGroup,
       label: "Avg timing drift",
       value: driftPct !== undefined ? `${driftPct.toFixed(1)}%` : "—",
       plain: drill
@@ -54,28 +63,68 @@ function buildMetrics(props: TakeStatsPanelProps): Metric[] {
     },
     {
       id: "net",
-      group: "Accuracy & timing",
+      group: refGroup,
       label: "Net rush / drag",
       value: net,
-      plain: "Which way your timing leans overall. Ahead means you tend to rush, behind means you tend to drag.",
+      plain: drill
+        ? "Which way your timing leans overall. Ahead means you tend to rush, behind means you tend to drag."
+        : "Which way your timing leans against the reference's rhythm, with overall tempo cancelled out, so playing slower doesn't count. Ahead means rushing, behind means dragging. A held last note that outlasts the reference's can make it read ahead.",
       aim: "Close to even is ideal. A big number shows a habit to work on.",
     },
   ];
+
+  if (pitch) {
+    const top = pitch.weakNotes[0];
+    metrics.push(
+      {
+        id: "rightNotes",
+        group: "Pitch",
+        label: "Right notes",
+        value: pitch.attempted ? `${pitch.pitchAccuracyPct}%` : "—",
+        plain: "Of the steps you played, how many had the right note(s). Steps you skipped entirely aren't counted here, they show up as missed.",
+        aim: "100% means every note you played was the one asked for.",
+      },
+      {
+        id: "timingAcc",
+        group: "Pitch",
+        label: "Timing accuracy",
+        value: pitch.attempted ? `${pitch.timingAccuracyPct}%` : "—",
+        plain: "For the notes you got right, how close to the click they landed. 100% is dead on the beat.",
+        aim: "Pair it with Net rush / drag to see which way you lean.",
+      },
+      {
+        id: "wrongNotes",
+        group: "Pitch",
+        label: "Wrong notes",
+        value: `${pitch.wrongNotes.length}`,
+        plain: "Times you played a different note than the one due.",
+        aim: "Zero is clean. The report below lists which notes they were.",
+      },
+      {
+        id: "weakNote",
+        group: "Pitch",
+        label: "Trouble note",
+        value: top ? `${top.name} ×${top.count}` : "none",
+        plain: "The note you most often missed or got wrong.",
+        aim: "Slow the tempo and loop just that note's neighbourhood.",
+      }
+    );
+  }
 
   if (insights) {
     const h = insights.hesitations;
     metrics.push(
       {
         id: "wobble",
-        group: "Accuracy & timing",
+        group: "Steadiness",
         label: "Tempo wobble",
         value: insights.tempoWobblePct === null ? "—" : `±${insights.tempoWobblePct.toFixed(0)}%`,
-        plain: "How much your speed changes from phrase to phrase compared with your own average speed. Pauses are left out.",
-        aim: "Lower is steadier. It shows speeding up and slowing down that the drift chart can hide.",
+        plain: "How much your speed varies from one short phrase to the next, measured against your own usual speed (about four notes at a time). Pauses are left out. For example, ±14% means a typical phrase runs about 14% faster or slower than your usual pace.",
+        aim: "Lower is steadier, and 0% would be perfectly even. It ignores whether you play fast or slow overall; it only shows how even you are.",
       },
       {
         id: "pauses",
-        group: "Accuracy & timing",
+        group: "Steadiness",
         label: "Pauses",
         value: h.count === 0 ? "none" : `${h.count} · ${(h.totalMs / 1000).toFixed(1)}s`,
         plain: "Places where a note took at least twice as long as the rhythm calls for at your pace, usually while finding the next note. Shows how many, and the total time lost.",
@@ -140,17 +189,41 @@ function buildMetrics(props: TakeStatsPanelProps): Metric[] {
     );
   }
 
+  if (insights) {
+    const pace = Math.round(insights.pacePct);
+    metrics.push({
+      id: "yourPace",
+      group: "Pace",
+      label: "Your pace",
+      value: props.referenceBpm ? `${pace}% · ~${Math.round((props.referenceBpm * insights.pacePct) / 100)} BPM` : `${pace}%`,
+      plain: "How fast you played overall compared with the reference, from your first matched note to your last, so every pause and hesitation counts. The BPM is that share of the reference's opening tempo. It isn't a score.",
+      aim: "Nothing to match: a steady pace matters more than a fast one. Use it as the tempo to practise at with the metronome.",
+    });
+    metrics.push({
+      id: "flowPace",
+      group: "Pace",
+      label: "Pace when flowing",
+      value: `${Math.round(insights.flowPacePct)}%`,
+      plain: "Your usual speed in the stretches where you keep going, ignoring the occasional long gap. If this is much higher than Your pace, you play at tempo but stop and start.",
+      aim: "A big gap between the two means hesitations, not slow playing, are what's costing you time.",
+    });
+  }
+
   metrics.push(
     { id: "notes", group: "Pace", label: "Notes played", value: `${stats.noteCount}`, plain: "How many notes you played in this take.", aim: "Compare with the reference's note count." },
     { id: "length", group: "Pace", label: "Take length", value: `${stats.totalDuration}s`, plain: "How long the take lasted, from first note to last.", aim: "Longer than the reference usually means slower playing or pauses." },
     { id: "npm", group: "Pace", label: "Notes / min", value: `~${stats.approxBPM}`, plain: "How fast you played, as notes per minute.", aim: "A rough pace figure, so compare takes of the same piece." }
   );
+  if (!drill) {
+    const order = ["Accuracy", "Steadiness", "Pace", "Touch & dynamics", refGroup];
+    return metrics.map((m, i) => ({ m, i })).sort((a, b) => order.indexOf(a.m.group) - order.indexOf(b.m.group) || a.i - b.i).map(({ m }) => m);
+  }
   return metrics;
 }
 
 /**
  * Every metric for the selected take, shown above the charts. The take cards in the sidebar only
- * keep the two headline numbers so a long list stays scannable. "Simple" is a compact grid with an
+ * keep just the headline numbers so a long list stays scannable. "Simple" is a compact grid with an
  * instant hover/focus explanation; "Detailed" is a table spelling out each metric in plain English.
  */
 export default function TakeStatsPanel(props: TakeStatsPanelProps) {

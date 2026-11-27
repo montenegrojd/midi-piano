@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { appendDrillTake, getDrill } from "@/lib/drillStorage";
+import { appendDrillTake, deleteAllDrillTakes, getDrill } from "@/lib/drillStorage";
 import type { NoteEvent, TakeStats } from "@/lib/types";
 
 function isValidEvents(value: unknown): value is NoteEvent[] {
@@ -48,4 +48,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
 
   const take = await appendDrillTake(slug, { events: body.events, stats: body.stats });
   return NextResponse.json(take, { status: 201 });
+}
+
+export async function DELETE(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const drill = await getDrill(slug);
+  if (!drill) return NextResponse.json({ error: `Drill "${slug}" does not exist.` }, { status: 404 });
+
+  const deleted = await deleteAllDrillTakes(slug);
+  return NextResponse.json({ ok: true, deleted });
 }

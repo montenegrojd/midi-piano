@@ -1,0 +1,152 @@
+.metronome {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 28px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.label {
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.bpmRow {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.step {
+  width: 34px;
+  font-size: 18px;
+  line-height: 1;
+  border-radius: 3px;
+  cursor: pointer;
+  background: #14100d;
+  border: 1px solid var(--line);
+  color: var(--ivory);
+}
+
+.step:hover {
+  border-color: var(--brass);
+}
+
+.bpmInput {
+  width: 84px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 26px;
+  padding: 4px 6px;
+  background: #14100d;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--brass-glow);
+}
+
+.metronome > details {
+  align-self: flex-start;
+}
+
+.slider {
+  accent-color: var(--brass);
+  width: 100%;
+  min-width: 190px;
+}
+
+.segmented {
+  display: flex;
+  gap: 6px;
+}
+
+.seg {
+  width: 40px;
+  padding: 9px 0;
+  font-family: var(--mono);
+  font-size: 15px;
+  border-radius: 3px;
+  cursor: pointer;
+  background: #14100d;
+  border: 1px solid var(--line);
+  color: var(--ivory-dim);
+}
+
+.segOn {
+  border-color: var(--brass);
+  color: var(--brass-glow);
+}
+
+.help {
+  font-size: 11px;
+  color: #6a6455;
+}
+
+.dots {
+  display: flex;
+  gap: 10px;
+  height: 18px;
+  align-items: center;
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: #14100d;
+}
+
+.dotAccent {
+  border-color: var(--brass);
+}
+
+.dotOn {
+  background: var(--brass-glow);
+  border-color: var(--brass-glow);
+}
+
+.startBtn,
+.stopBtn {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 1px;
+  padding: 10px 22px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.startBtn {
+  background: var(--brass);
+  border: 1px solid var(--brass);
+  color: #1a1204;
+}
+
+.stopBtn {
+  background: none;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+.hint {
+  margin-top: 10px;
+  font-size: 11px;
+  color: #6a6455;
+}

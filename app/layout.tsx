@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import MainNav from "@/components/MainNav";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -9,7 +10,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <MainNav />
+        <div className="appContent">{children}</div>
+      </body>
     </html>
   );
 }

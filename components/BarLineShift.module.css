@@ -1,0 +1,45 @@
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ivory-dim);
+}
+
+.group {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.btn {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 4px 9px;
+  cursor: pointer;
+  background: none;
+  border: none;
+  color: var(--ivory-dim);
+}
+
+.btn + .btn {
+  border-left: 1px solid var(--line);
+}
+
+.btn:hover:not(:disabled) {
+  color: var(--ivory);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.note {
+  color: var(--ivory-dim);
+  opacity: 0.8;
+}

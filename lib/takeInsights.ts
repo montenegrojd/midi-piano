@@ -1,4 +1,5 @@
 import { chordSimilarity, type ChordGroup, type ComparisonResult } from "./comparison";
+import { firstBarNumber } from "./barRange";
 import { normalizeEvents } from "./timelineUtils";
 import type { GridBeat } from "./midiParser";
 import type { NoteEvent } from "./types";
@@ -10,6 +11,8 @@ export interface WeakBar {
 }
 
 export interface TakeInsights {
+  pacePct: number; // your overall speed as a % of the reference's (100 = same tempo, 70 = slower), first to last matched note, hesitations included
+  flowPacePct: number; // your speed in the stretches where you're playing on, from the median note-to-note gap, so pauses don't pull it down
   tempoWobblePct: number | null; // std-dev of the local pace around your own average pace, in %
   hesitations: { count: number; totalMs: number };
   chordSpreadMs: number | null; // average gap between the first and last note of chords you played
@@ -131,9 +134,7 @@ export function computeTakeInsights(result: ComparisonResult, referenceEvents: N
   // Weakest bars, from the reference's bar grid (numbered the same way the timeline labels them).
   const weakBars: WeakBar[] = [];
   if (beats && beats.length > 0) {
-    const ref = normalizeEvents(referenceEvents);
-    const inRange = beats.filter((b) => b.ms >= ref.t0 - 0.5 && b.ms <= ref.t0 + ref.total + 0.5);
-    const firstBar = inRange.find((b) => b.beatInBar === 1)?.bar ?? 1;
+    const firstBar = firstBarNumber(beats, referenceEvents);
     const barOf = (ms: number) => {
       let lo = 0;
       let hi = beats.length - 1;
@@ -192,7 +193,16 @@ export function computeTakeInsights(result: ComparisonResult, referenceEvents: N
     weakBars.length = Math.min(weakBars.length, 3);
   }
 
+  // Overall pace: the span the matched notes cover in the reference over the span they took you, so every hesitation counts.
+  const first = pairs[0];
+  const last = pairs[pairs.length - 1];
+  const refSpan = first && last ? last.ref.anchorTime - first.ref.anchorTime : 0;
+  const takeSpan = first && last ? last.played.anchorTime - first.played.anchorTime : 0;
+  const flowPacePct = 100 / paceRatio;
+
   return {
+    pacePct: refSpan > 0 && takeSpan > 0 ? (100 * refSpan) / takeSpan : flowPacePct,
+    flowPacePct,
     tempoWobblePct,
     hesitations: { count: pauses.length, totalMs: pauses.reduce((a, p) => a + p.excess, 0) },
     chordSpreadMs: spreads.length ? spreads.reduce((a, s) => a + s, 0) / spreads.length : null,

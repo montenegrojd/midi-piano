@@ -33,8 +33,9 @@ export function useMidiOutput() {
     };
   }, []);
 
-  const send = (bytes: number[]) => {
-    outputRef.current?.send(bytes);
+  /** `timestamp` is in performance.now() space: the browser delivers the message then, rather than on arrival. */
+  const send = (bytes: number[], timestamp?: number) => {
+    outputRef.current?.send(bytes, timestamp);
   };
 
   return { deviceName, send };

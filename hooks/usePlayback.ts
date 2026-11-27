@@ -49,11 +49,13 @@ export function usePlayback({ noteOn, noteOff, send }: UsePlaybackOptions) {
   }, []);
 
   const play = useCallback(
-    (events: NoteEvent[], id: string) => {
+    (events: NoteEvent[], id: string, startAtMs?: number) => {
       if (!events || events.length === 0) return;
       stop();
 
-      const t0 = Math.min(...events.map((e) => e.onTime)); // start on the first note, not silence before it
+      // Start on the first note, not silence before it — unless the caller says where the sequence really begins
+      // (a bar's downbeat), so a rest at the start of that bar is kept.
+      const t0 = startAtMs ?? Math.min(...events.map((e) => e.onTime));
       const speedNow = speedRef.current;
       const timeouts: ReturnType<typeof setTimeout>[] = [];
 

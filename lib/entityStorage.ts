@@ -74,6 +74,12 @@ export async function deleteTakeFor(baseDir: string, slug: string, takeId: strin
   return true;
 }
 
+export async function deleteAllTakesFor(baseDir: string, slug: string): Promise<number> {
+  const count = (await getTakesFor(baseDir, slug)).length;
+  await writeJsonFile(path.join(baseDir, slug, "takes.json"), []);
+  return count;
+}
+
 export async function deleteEntityDir(baseDir: string, slug: string, manifestFile: string): Promise<boolean> {
   if (!/^[a-z0-9-]+$/.test(slug) || !(await manifestExists(baseDir, slug, manifestFile))) return false;
   await fs.rm(path.join(baseDir, slug), { recursive: true });

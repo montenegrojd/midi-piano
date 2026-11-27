@@ -1,0 +1,61 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 0 12px;
+}
+
+.label {
+  min-height: 1.4em;
+  font-family: var(--mono);
+  font-size: clamp(14px, 1.6vw, 24px);
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.target {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(96px, 12vw, 200px);
+  line-height: 1;
+  color: var(--brass-glow);
+  text-shadow: 0 0 36px rgba(255, 182, 72, 0.4);
+  text-align: center;
+  transition: opacity 0.1s;
+}
+
+.targetMulti {
+  font-size: clamp(40px, 4.6vw, 96px);
+  white-space: nowrap;
+}
+
+.dim {
+  opacity: 0.45;
+}
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+  max-width: 100%;
+}
+
+.chip {
+  font-family: var(--mono);
+  font-size: clamp(14px, 1.4vw, 20px);
+  padding: 6px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  color: var(--ivory-dim);
+  background: var(--panel);
+  white-space: nowrap;
+}
+
+.chipNext {
+  border-color: var(--brass);
+  color: var(--ivory);
+}

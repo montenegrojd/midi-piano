@@ -114,19 +114,24 @@
 .statsGrid {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 1px;
   background: var(--line);
   border: 1px solid var(--line);
 }
 
+.statsGridWide {
+  grid-template-columns: repeat(4, 1fr);
+}
+
 .statCell {
   background: var(--panel);
-  padding: 8px 10px;
+  padding: 8px 8px;
 }
 
 .statCell .val {
-  font-size: 16px;
+  font-size: 14px;
+  white-space: nowrap;
   color: var(--brass-glow);
   font-family: var(--serif);
 }

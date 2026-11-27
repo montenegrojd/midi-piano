@@ -84,6 +84,16 @@ export async function getPiece(slug: string): Promise<Piece | null> {
   return readJsonFile<Piece>(path.join(PIECES_DIR, slug, MANIFEST));
 }
 
+/** Saves (or, with null, clears) the hand-set downbeat for a piece's bar lines. Returns false if the piece doesn't exist. */
+export async function setGridDownbeat(slug: string, downbeat: number | null): Promise<boolean> {
+  if (!/^[a-z0-9-]+$/.test(slug)) return false;
+  const piece = await getPiece(slug);
+  if (!piece) return false;
+  const next: Piece = { ...piece, gridDownbeat: downbeat ?? undefined }; // undefined is dropped when written, which clears it
+  await writeJsonFile(path.join(PIECES_DIR, slug, MANIFEST), next);
+  return true;
+}
+
 export async function getTakes(slug: string): Promise<Take[]> {
   return getTakesFor(PIECES_DIR, slug);
 }

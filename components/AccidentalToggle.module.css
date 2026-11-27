@@ -1,0 +1,26 @@
+.group {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--panel);
+}
+
+.btn {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 4px 9px;
+  cursor: pointer;
+  background: none;
+  border: none;
+  color: var(--ivory-dim);
+}
+
+.btn + .btn {
+  border-left: 1px solid var(--line);
+}
+
+.on {
+  background: var(--brass);
+  color: #1a1204;
+}

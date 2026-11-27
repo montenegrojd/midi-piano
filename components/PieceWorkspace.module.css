@@ -88,6 +88,23 @@
   line-height: 1.6;
 }
 
+.tempoLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.metronomeLink {
+  color: var(--brass);
+  white-space: nowrap;
+}
+
+.metronomeLink:hover {
+  color: var(--brass-glow);
+}
+
 .backLink {
   font-size: 10px;
   letter-spacing: 2px;

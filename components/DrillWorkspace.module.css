@@ -35,3 +35,103 @@
   border: 1px solid var(--danger);
   color: var(--danger);
 }
+
+.hint {
+  margin-top: 12px;
+  font-size: 11px;
+  color: #6a6455;
+  text-align: center;
+}
+
+.countIn {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--ivory-dim);
+}
+
+.countIn select {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: var(--ivory);
+  font-size: 11px;
+  padding: 5px 8px;
+  border-radius: 3px;
+}
+
+.takesHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.deleteAllBtn {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  color: #6a6455;
+  background: none;
+  border: none;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+
+.deleteAllBtn:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.deleteAllBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.deleteAllConfirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--ivory-dim);
+}
+
+.deleteAllYes,
+.deleteAllNo {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ivory-dim);
+}
+
+.deleteAllYes {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.deleteAllYes:disabled,
+.deleteAllNo:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.hearBtn {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 8px 16px;
+  border-radius: 3px;
+  cursor: pointer;
+  background: none;
+  border: 1px solid var(--brass);
+  color: var(--brass-glow);
+}
+
+.hearBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { createDrill, validateDrillPattern } from "@/lib/drillStorage";
+import { createDrill } from "@/lib/drillStorage";
+import { validateDrillSpec } from "@/lib/drillConfig";
 
 export async function POST(request: Request) {
-  let body: { name?: unknown; pattern?: unknown };
+  let body: { name?: unknown; kind?: unknown; pattern?: unknown; melody?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -12,11 +13,11 @@ export async function POST(request: Request) {
   const name = typeof body.name === "string" ? body.name : "";
   if (!name.trim()) return NextResponse.json({ error: "Drill name is required." }, { status: 400 });
 
-  const pattern = validateDrillPattern(body.pattern);
-  if (!pattern) return NextResponse.json({ error: "Pattern is missing or malformed." }, { status: 400 });
+  const spec = validateDrillSpec({ kind: body.kind, pattern: body.pattern, melody: body.melody });
+  if (!spec.ok) return NextResponse.json({ error: spec.error }, { status: 400 });
 
   try {
-    const drill = await createDrill(name, pattern);
+    const drill = await createDrill(name, spec.value);
     return NextResponse.json({ slug: drill.id }, { status: 201 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to create drill.";

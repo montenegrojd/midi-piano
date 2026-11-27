@@ -21,6 +21,44 @@
   gap: 6px;
 }
 
+.legendBtn {
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  padding: 3px 8px;
+  margin: -3px -8px;
+  cursor: pointer;
+}
+
+.legendBtn:hover:not(:disabled) {
+  border-color: var(--brass);
+}
+
+.legendBtn:disabled {
+  cursor: default;
+}
+
+.legendOff {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.legendOff .swatchRef,
+.legendOff .swatchTake {
+  background: transparent;
+}
+
+.legendOff .swatchRef {
+  border: 1.5px solid var(--info);
+}
+
+.legendOff .swatchTake {
+  border: 1.5px solid var(--brass-glow);
+}
+
 .swatch {
   display: inline-block;
   width: 9px;

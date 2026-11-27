@@ -8,6 +8,7 @@ interface BeatIndicatorProps {
   getElapsedMs: () => number | null; // ms since the pattern (not count-in) started, or null before/after
   beatIntervalMs: number;
   beatsPerBar: number;
+  countInBeats: number; // beats of count-in before the pattern — shown as "count-in", with bar numbering restarting at the pattern
 }
 
 /**
@@ -16,11 +17,12 @@ interface BeatIndicatorProps {
  * itself is driven by an imperative rAF loop mutating a DOM node directly rather than React state,
  * so it stays visually tight; the bar/beat text is plain state, updated only when it changes.
  */
-export default function BeatIndicator({ active, getElapsedMs, beatIntervalMs, beatsPerBar }: BeatIndicatorProps) {
+export default function BeatIndicator({ active, getElapsedMs, beatIntervalMs, beatsPerBar, countInBeats }: BeatIndicatorProps) {
   const dotRef = useRef<HTMLDivElement>(null);
   const [barBeatText, setBarBeatText] = useState("— : —");
-  const cbRef = useRef({ getElapsedMs, beatIntervalMs, beatsPerBar });
-  cbRef.current = { getElapsedMs, beatIntervalMs, beatsPerBar };
+  const [phaseLabel, setPhaseLabel] = useState("");
+  const cbRef = useRef({ getElapsedMs, beatIntervalMs, beatsPerBar, countInBeats });
+  cbRef.current = { getElapsedMs, beatIntervalMs, beatsPerBar, countInBeats };
 
   useEffect(() => {
     const dot = dotRef.current;
@@ -28,6 +30,7 @@ export default function BeatIndicator({ active, getElapsedMs, beatIntervalMs, be
     if (!active) {
       dot.style.transform = "scale(1)";
       setBarBeatText("— : —");
+      setPhaseLabel("");
       return;
     }
     let raf = 0;
@@ -43,9 +46,12 @@ export default function BeatIndicator({ active, getElapsedMs, beatIntervalMs, be
         dot.style.transform = `scale(${1 + pulse * 0.35})`;
         if (beatIndex !== lastBeatIndex) {
           lastBeatIndex = beatIndex;
-          const bar = Math.floor(beatIndex / cbRef.current.beatsPerBar) + 1;
-          const beatInBar = (beatIndex % cbRef.current.beatsPerBar) + 1;
-          setBarBeatText(`${bar} : ${beatInBar}`);
+          const { beatsPerBar: bpb, countInBeats: ci } = cbRef.current;
+          const inCountIn = beatIndex < ci;
+          const idx = inCountIn ? beatIndex : beatIndex - ci;
+          const text = `${Math.floor(idx / bpb) + 1} : ${(idx % bpb) + 1}`;
+          setBarBeatText(text);
+          setPhaseLabel(inCountIn ? "count-in" : "");
         }
       }
       raf = requestAnimationFrame(frame);
@@ -57,6 +63,7 @@ export default function BeatIndicator({ active, getElapsedMs, beatIntervalMs, be
   return (
     <div className={styles.wrap}>
       <div ref={dotRef} className={styles.dot} />
+      <div className={styles.phase}>{phaseLabel}</div>
       <div className={styles.barBeat}>{barBeatText}</div>
     </div>
   );

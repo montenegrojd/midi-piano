@@ -8,5 +8,5 @@ export default async function PiecePage({ params }: { params: Promise<{ slug: st
   if (!piece) notFound();
 
   const [takes, reference] = await Promise.all([getTakes(slug), getReferenceMidi(piece.referenceMidiFilename)]);
-  return <PieceWorkspace piece={piece} takes={takes} referenceChannels={reference.channels} beats={reference.beats} />;
+  return <PieceWorkspace piece={piece} takes={takes} referenceChannels={reference.channels} beats={reference.beats} keySignature={reference.keySignature} tempo={reference.tempo} timeSignature={reference.timeSignature} />;
 }

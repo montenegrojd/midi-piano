@@ -1,33 +1,43 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useRhythmRecorder } from "@/hooks/useRhythmRecorder";
 import { useClickTrack } from "@/hooks/useClickTrack";
 import { useMidiInput } from "@/hooks/useMidiInput";
+import { usesSpeaker } from "@/lib/clickOutput";
+import { useClickOutputSettings } from "@/hooks/useClickOutputSettings";
 import { useMidiOutput } from "@/hooks/useMidiOutput";
 import { usePlayback } from "@/hooks/usePlayback";
 import { computeStats } from "@/lib/stats";
-import { gradeDrillTake } from "@/lib/drillGrading";
-import { beatIntervalMs } from "@/lib/drillPattern";
+import { gradeDrill } from "@/lib/drillGrading";
+import { describeDrill } from "@/lib/drillConfig";
+import { prefersFlats, type Spelled } from "@/lib/noteSpelling";
+import { beatIntervalMs, generateDrillEvents, generateDrillSteps } from "@/lib/drillPattern";
 import type { GridBeat } from "@/lib/midiParser";
 import type { Drill, NoteEvent, Take } from "@/lib/types";
 import TakeCard from "./TakeCard";
+import ClickOutputPanel from "./ClickOutputPanel";
+import DrillTimingChart from "./DrillTimingChart";
 import PatternTimeline from "./PatternTimeline";
 import DrillComparisonReport from "./DrillComparisonReport";
 import TakeStatsPanel from "./TakeStatsPanel";
 import BeatIndicator from "./BeatIndicator";
+import StaffView from "./StaffView";
+import TargetDisplay from "./TargetDisplay";
 import DeleteDrillButton from "./DeleteDrillButton";
 import pieceStyles from "./PieceWorkspace.module.css";
 import styles from "./DrillWorkspace.module.css";
 
-const COUNT_IN_BARS = 1;
+const COUNT_IN_OPTIONS = [0, 1, 2, 4];
+const COUNT_IN_KEY = "drillCountInBars";
 
 export default function DrillWorkspace({ drill, takes, beats }: { drill: Drill; takes: Take[]; beats: GridBeat[] }) {
   const router = useRouter();
   const recorder = useRhythmRecorder();
-  const clickTrack = useClickTrack();
   const output = useMidiOutput();
+  const clickOutput = useClickOutputSettings();
+  const clickTrack = useClickTrack({ settings: clickOutput.settings, send: output.send });
   const playback = usePlayback({ noteOn: recorder.noteOn, noteOff: recorder.noteOff, send: output.send });
 
   const [phase, setPhase] = useState<"idle" | "countIn" | "recording">("idle");
@@ -37,10 +47,45 @@ export default function DrillWorkspace({ drill, takes, beats }: { drill: Drill; 
   const [saveError, setSaveError] = useState<string | null>(null);
   const [deletingTakeId, setDeletingTakeId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [confirmingDeleteAll, setConfirmingDeleteAll] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
   const [selectedTakeId, setSelectedTakeId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"practice" | "analysis">("practice");
 
+  const [countInBars, setCountInBars] = useState(1);
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem(COUNT_IN_KEY));
+      if (COUNT_IN_OPTIONS.includes(saved) && localStorage.getItem(COUNT_IN_KEY) !== null) setCountInBars(saved);
+    } catch {
+      // storage unavailable — default is fine
+    }
+  }, []);
+  function chooseCountIn(bars: number) {
+    setCountInBars(bars);
+    try {
+      localStorage.setItem(COUNT_IN_KEY, String(bars));
+    } catch {
+      // ignore
+    }
+  }
+
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const pitched = drill.kind !== "rhythm";
+  const steps = useMemo(() => (pitched ? generateDrillSteps(drill) : []), [drill, pitched]);
+  const targetSteps = useMemo(() => steps.map((st) => ({ ms: st.ms, names: st.notes.map((n) => n.name), bar: st.bar, beatInBar: st.beatInBar })), [steps]);
+  // Spell what you play the way the drill spells it (E♭ in B♭ major, not D♯); other black keys follow the drill's key.
+  const spellings = useMemo(() => {
+    const map = new Map<number, Spelled>();
+    steps.forEach((st) => st.notes.forEach((n) => map.set(n.midi, n)));
+    return map;
+  }, [steps]);
+  const preferFlats = drill.melody ? prefersFlats(drill.melody.rootName) : false;
+  const [targetIdx, setTargetIdx] = useState<number | null>(null);
+  const targetNotes = targetIdx === null ? undefined : steps[targetIdx]?.notes;
+  const countInMs = countInBars * drill.pattern.timeSignature.numerator * beatIntervalMs(drill.pattern);
+  const audibleNotes = [...recorder.activeNotes].sort((a, b) => a - b);
 
   async function saveTake(events: NoteEvent[]) {
     setSaving(true);
@@ -70,8 +115,7 @@ export default function DrillWorkspace({ drill, takes, beats }: { drill: Drill; 
     if (phase !== "idle" || playback.playing) return;
     setPendingTake(null);
     setSaveError(null);
-    const handle = clickTrack.start(drill.pattern, COUNT_IN_BARS);
-    const countInMs = COUNT_IN_BARS * drill.pattern.timeSignature.numerator * beatIntervalMs(drill.pattern);
+    const handle = clickTrack.start(drill.pattern, countInBars);
     setPhase("countIn");
     setClickStartPerfMs(handle.countInEndPerfMs - countInMs);
     const now = performance.now();
@@ -88,6 +132,17 @@ export default function DrillWorkspace({ drill, takes, beats }: { drill: Drill; 
     timeoutsRef.current = [t1, t2];
   }
 
+  const HEAR_ID = "drill-pattern";
+  function handleHearIt() {
+    if (playback.playingId === HEAR_ID) playback.stop();
+    else if (phase === "idle") playback.play(generateDrillEvents(drill), HEAR_ID);
+  }
+
+  function handleToggleDrill() {
+    if (phase === "idle") handleStartDrill();
+    else handleCancel();
+  }
+
   function handleCancel() {
     timeoutsRef.current.forEach(clearTimeout);
     timeoutsRef.current = [];
@@ -101,9 +156,9 @@ export default function DrillWorkspace({ drill, takes, beats }: { drill: Drill; 
     onNoteOn: recorder.noteOn,
     onNoteOff: recorder.noteOff,
     onSustain: () => {},
-    onToggleRecording: () => {},
+    onToggleRecording: handleToggleDrill, // A0 starts a drill, and cancels one in progress — same key that starts a recording on a piece
     onTogglePlayReference: () => {},
-    interceptControlKeys: false, // every key is a valid tap in a drill — A0/B0 must pass through as real notes
+    interceptPlayReferenceKey: false, // a drill has no reference to play, so B0 stays a normal tap
   });
 
   async function handleDeleteTake(takeId: string) {
@@ -124,6 +179,26 @@ export default function DrillWorkspace({ drill, takes, beats }: { drill: Drill; 
     }
   }
 
+  async function handleDeleteAllTakes() {
+    setDeletingAll(true);
+    setDeleteError(null);
+    try {
+      playback.stop();
+      const res = await fetch(`/api/drills/${drill.id}/takes`, { method: "DELETE" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || "Failed to delete takes.");
+      }
+      setSelectedTakeId(null);
+      setConfirmingDeleteAll(false);
+      router.refresh();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Failed to delete takes.");
+    } finally {
+      setDeletingAll(false);
+    }
+  }
+
   function handleSelectTake(takeId: string) {
     setSelectedTakeId((prev) => {
       const next = prev === takeId ? null : takeId;
@@ -134,26 +209,31 @@ export default function DrillWorkspace({ drill, takes, beats }: { drill: Drill; 
 
   const selectedTake = takes.find((t) => t.id === selectedTakeId) ?? null;
 
-  const grading = useMemo(() => (selectedTake && selectedTake.events.length ? gradeDrillTake(drill.pattern, selectedTake.events) : null), [selectedTake, drill.pattern]);
+  const grading = useMemo(() => (selectedTake && selectedTake.events.length ? gradeDrill(drill, selectedTake.events) : null), [selectedTake, drill]);
 
   const takeMetrics = useMemo(() => {
-    const map = new Map<string, { accuracyPct: number; driftPct: number; netDriftPct: number }>();
+    const map = new Map<string, { accuracyPct: number; driftPct: number; netDriftPct: number; pitchPct?: number }>();
     for (const t of takes) {
       if (t.events.length === 0) continue;
-      const g = gradeDrillTake(drill.pattern, t.events);
-      map.set(t.id, { accuracyPct: g.accuracyPct, driftPct: g.avgDeviationPct, netDriftPct: g.netDeviationPct });
+      const g = gradeDrill(drill, t.events);
+      map.set(t.id, { accuracyPct: g.accuracyPct, driftPct: g.avgDeviationPct, netDriftPct: g.netDeviationPct, pitchPct: g.pitch && g.pitch.attempted ? g.pitch.pitchAccuracyPct : undefined });
     }
     return map;
-  }, [takes, drill.pattern]);
+  }, [takes, drill]);
 
-  const getElapsedSinceClickStart = () => (clickStartPerfMs === null ? null : performance.now() - clickStartPerfMs);
+  // Negative for the moment between pressing start and the first click (the piano-delay lead-in): treated as not started.
+  const getElapsedSinceClickStart = () => {
+    if (clickStartPerfMs === null) return null;
+    const elapsed = performance.now() - clickStartPerfMs;
+    return elapsed < 0 ? null : elapsed;
+  };
 
   return (
     <div className={pieceStyles.page}>
       <div className={pieceStyles.sidebar}>
         <div className={pieceStyles.sidebarHeader}>
-          <a href="/" className={pieceStyles.backLink}>
-            ← All pieces &amp; drills
+          <a href="/drills" className={pieceStyles.backLink}>
+            ← All drills
           </a>
           <h1 className={pieceStyles.title}>{drill.name}</h1>
           <div className={pieceStyles.pieceActions}>
@@ -163,7 +243,7 @@ export default function DrillWorkspace({ drill, takes, beats }: { drill: Drill; 
 
         <div className={pieceStyles.refInfoBar}>
           <div>
-            {drill.pattern.timeSignature.numerator}/{drill.pattern.timeSignature.denominator} · {drill.pattern.bpm} BPM · {drill.pattern.bars} bars · {drill.pattern.subdivision}
+            {describeDrill(drill)}
           </div>
           <div className={midi.deviceName ? pieceStyles.statusLive : pieceStyles.status}>
             <span className={pieceStyles.statusDot} />
@@ -171,7 +251,27 @@ export default function DrillWorkspace({ drill, takes, beats }: { drill: Drill; 
           </div>
         </div>
 
-        <div className={pieceStyles.sidebarTitle}>Takes ({takes.length})</div>
+        <div className={styles.takesHeader}>
+          <div className={pieceStyles.sidebarTitle} style={{ marginBottom: 0 }}>
+            Takes ({takes.length})
+          </div>
+          {takes.length > 0 &&
+            (confirmingDeleteAll ? (
+              <span className={styles.deleteAllConfirm}>
+                Delete all {takes.length}?
+                <button className={styles.deleteAllYes} onClick={handleDeleteAllTakes} disabled={deletingAll}>
+                  {deletingAll ? "…" : "Yes"}
+                </button>
+                <button className={styles.deleteAllNo} onClick={() => setConfirmingDeleteAll(false)} disabled={deletingAll}>
+                  No
+                </button>
+              </span>
+            ) : (
+              <button className={styles.deleteAllBtn} onClick={() => setConfirmingDeleteAll(true)} disabled={phase !== "idle"}>
+                delete all
+              </button>
+            ))}
+        </div>
         {deleteError && <p style={{ color: "var(--danger)", fontSize: 12, marginBottom: 12 }}>{deleteError}</p>}
         {takes.length === 0 ? (
           <div className={pieceStyles.emptyNote}>No takes recorded yet — hit &quot;Start drill&quot; to capture your first one.</div>
@@ -191,8 +291,11 @@ export default function DrillWorkspace({ drill, takes, beats }: { drill: Drill; 
                   onStopPlayback={playback.stop}
                   isPlaying={playback.playingId === take.id}
                   playDisabled={phase !== "idle"}
+                  confirmDelete={false}
                   accuracyPct={takeMetrics.get(take.id)?.accuracyPct}
                   driftPct={takeMetrics.get(take.id)?.driftPct}
+                  netDriftPct={takeMetrics.get(take.id)?.netDriftPct}
+                  pitchPct={takeMetrics.get(take.id)?.pitchPct}
                   elapsedMs={playback.elapsedMs}
                   totalMs={playback.totalMs}
                 />
@@ -213,11 +316,40 @@ export default function DrillWorkspace({ drill, takes, beats }: { drill: Drill; 
 
         {activeTab === "practice" ? (
           <div className={pieceStyles.tabPanel}>
+            {pitched ? (
+              <div className={pieceStyles.pianoRow}>
+                <div className={pieceStyles.keyboardCol}>
+                  <TargetDisplay steps={targetSteps} active={phase !== "idle"} getElapsedMs={getElapsedSinceClickStart} countInMs={countInMs} beatIntervalMs={beatIntervalMs(drill.pattern)} onTargetChange={setTargetIdx} />
+                  <div className={styles.controls} style={{ justifyContent: "center" }}>
+                    {phase === "idle" ? (
+                      <>
+                        <button className={styles.startBtn} onClick={handleStartDrill}>
+                          ▶ Start drill
+                        </button>
+                        <button className={styles.hearBtn} onClick={handleHearIt} disabled={playback.playing && playback.playingId !== HEAR_ID}>
+                          {playback.playingId === HEAR_ID ? "■ Stop" : "♪ Hear it"}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span className={styles.phaseLabel}>{phase === "countIn" ? "Count-in…" : "Recording…"}</span>
+                        <button className={styles.cancelBtn} onClick={handleCancel}>
+                          Cancel
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <StaffView activeNotes={audibleNotes} spellings={spellings} preferFlats={preferFlats} targetNotes={phase === "idle" ? (playback.playing ? undefined : steps[0]?.notes) : targetNotes} />
+              </div>
+            ) : (
+              <>
             <BeatIndicator
               active={phase !== "idle"}
               getElapsedMs={getElapsedSinceClickStart}
               beatIntervalMs={beatIntervalMs(drill.pattern)}
               beatsPerBar={drill.pattern.timeSignature.numerator}
+              countInBeats={countInBars * drill.pattern.timeSignature.numerator}
             />
 
             <div className={styles.controls}>
@@ -234,6 +366,21 @@ export default function DrillWorkspace({ drill, takes, beats }: { drill: Drill; 
                 </>
               )}
             </div>
+              </>
+            )}
+            <div className={styles.hint}>{phase === "idle" ? "or press A0 on your piano" : "press A0 to cancel"}</div>
+            <label className={styles.countIn}>
+              Count-in
+              <select value={countInBars} onChange={(e) => chooseCountIn(Number(e.target.value))} disabled={phase !== "idle"}>
+                {COUNT_IN_OPTIONS.map((b) => (
+                  <option key={b} value={b}>
+                    {b === 0 ? "none" : `${b} bar${b === 1 ? "" : "s"} (${b * drill.pattern.timeSignature.numerator} beats · ${((b * drill.pattern.timeSignature.numerator * 60) / drill.pattern.bpm).toFixed(1)}s)`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <ClickOutputPanel settings={clickOutput.settings} onChange={clickOutput.update} onTest={clickTrack.test} midiDeviceName={output.deviceName} midiSupported={midi.midiSupported} disabled={phase !== "idle" || playback.playing} />
+            {usesSpeaker(clickOutput.settings) && !clickTrack.audioReady && <div className={styles.hint}>Click anywhere on this page once to enable the click sound (browsers block audio until you do).</div>}
 
             {saveError && (
               <div className={pieceStyles.saveErrorBar}>
@@ -246,14 +393,16 @@ export default function DrillWorkspace({ drill, takes, beats }: { drill: Drill; 
           </div>
         ) : (
           <div className={pieceStyles.tabPanel}>
-            {selectedTake && <TakeStatsPanel kind="drill" take={selectedTake} {...takeMetrics.get(selectedTake.id)} />}
+            {selectedTake && <TakeStatsPanel kind="drill" take={selectedTake} accuracyPct={takeMetrics.get(selectedTake.id)?.accuracyPct} driftPct={takeMetrics.get(selectedTake.id)?.driftPct} netDriftPct={takeMetrics.get(selectedTake.id)?.netDriftPct} pitch={grading?.pitch} />}
             <PatternTimeline
               pattern={drill.pattern}
               beats={beats}
               grading={grading}
+              expected={pitched ? steps.map((st) => ({ ms: st.ms, midis: st.notes.map((n) => n.midi) })) : undefined}
               playing={playback.playingId === selectedTake?.id}
               getPlayFraction={playback.getFraction}
             />
+            <DrillTimingChart pattern={drill.pattern} beats={beats} grading={grading} playing={playback.playingId === selectedTake?.id} getPlayFraction={playback.getFraction} />
             <DrillComparisonReport result={grading} />
           </div>
         )}

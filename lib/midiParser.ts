@@ -17,11 +17,26 @@ export interface ParsedMidiFile {
   channels: ParsedMidi;
   beats: GridBeat[]; // every beat from tick 0 through the last note, for drawing bar lines and beat ticks
   timeSignature: { numerator: number; denominator: number };
+  keySignature: KeySignature | null; // the file's first key-signature event, if it has one
+  tempo: TempoSummary;
+}
+
+/** Quarter-note BPM: where the file starts, and the slowest/fastest it gets. Equal min and max means the tempo never changes. */
+export interface TempoSummary {
+  startBpm: number;
+  minBpm: number;
+  maxBpm: number;
+}
+
+export interface KeySignature {
+  sharps: number; // -7 (seven flats) … 0 (C major / A minor) … 7 (seven sharps)
+  minor: boolean;
 }
 
 type RawEvent =
   | { tick: number; type: "tempo"; usPerQuarter: number }
   | { tick: number; type: "timeSig"; numerator: number; denominator: number }
+  | { tick: number; type: "keySig"; sharps: number; minor: boolean }
   | { tick: number; type: "program"; channel: number; program: number }
   | { tick: number; type: "noteOn"; note: number; velocity: number; channel: number }
   | { tick: number; type: "noteOff"; note: number; channel: number };
@@ -103,6 +118,11 @@ export function parseMidiFileWithGrid(arrayBuffer: ArrayBuffer): ParsedMidiFile 
           const denominator = 2 ** readUint8();
           pos += len - 2;
           allEvents.push({ tick: absTick, type: "timeSig", numerator, denominator });
+        } else if (metaType === 0x59 && len >= 2) {
+          const sharps = (readUint8() << 24) >> 24; // signed byte
+          const minor = readUint8() === 1;
+          pos += len - 2;
+          allEvents.push({ tick: absTick, type: "keySig", sharps, minor });
         } else {
           pos += len;
         }
@@ -187,7 +207,13 @@ export function parseMidiFileWithGrid(arrayBuffer: ArrayBuffer): ParsedMidiFile 
     }
   });
 
-  return { channels, beats, timeSignature: { numerator: sigChanges[0].numerator, denominator: sigChanges[0].denominator } };
+  const keySig = allEvents.find((e): e is Extract<RawEvent, { type: "keySig" }> => e.type === "keySig");
+  const keySignature = keySig && keySig.sharps >= -7 && keySig.sharps <= 7 ? { sharps: keySig.sharps, minor: keySig.minor } : null;
+
+  const bpms = tempoChanges.map((t) => 60000000 / t.usPerQuarter);
+  const tempo = { startBpm: bpms[0], minBpm: Math.min(...bpms), maxBpm: Math.max(...bpms) };
+
+  return { channels, beats, timeSignature: { numerator: sigChanges[0].numerator, denominator: sigChanges[0].denominator }, keySignature, tempo };
 }
 
 export function summarizeParsedMidi(channels: ParsedMidi) {

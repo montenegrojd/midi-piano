@@ -5,6 +5,13 @@ export function midiToName(n: number): string {
   return NOTE_NAMES[n % 12] + octave;
 }
 
+const FLAT_OF_SHARP: Record<string, string> = { "C#": "D♭", "D#": "E♭", "F#": "G♭", "G#": "A♭", "A#": "B♭" };
+
+/** Re-spells sharp note names inside a label with flats: "D#4" → "E♭4", "A#m7" → "B♭m7". */
+export function withFlats(label: string): string {
+  return label.replace(/[A-G]#/g, (m) => FLAT_OF_SHARP[m]);
+}
+
 /**
  * Interval sets are checked against every pitch class as a candidate root — this also handles
  * inversions for free, since a chord's pitch-class set is the same regardless of which note is
